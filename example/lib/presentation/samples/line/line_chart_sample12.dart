@@ -241,7 +241,11 @@ class _LineChartSample12State extends State<LineChartSample12> {
                       showTitles: true,
                       reservedSize: 38,
                       maxIncluded: false,
-                      getTitlesWidget: (double value, TitleMeta meta) {
+                      getTitlesWidget: (
+                        int index,
+                        double value,
+                        TitleMeta meta,
+                      ) {
                         final date = _bitcoinPriceHistory![value.toInt()].$1;
                         return SideTitleWidget(
                           meta: meta,

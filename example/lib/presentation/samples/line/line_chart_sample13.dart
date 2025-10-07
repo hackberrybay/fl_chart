@@ -204,7 +204,11 @@ class _LineChartSample13State extends State<LineChartSample13> {
                             maxIncluded: false,
                             minIncluded: false,
                             reservedSize: 40,
-                            getTitlesWidget: (double value, TitleMeta meta) {
+                            getTitlesWidget: (
+                              int index,
+                              double value,
+                              TitleMeta meta,
+                            ) {
                               return SideTitleWidget(
                                 meta: meta,
                                 child: Text(
@@ -298,7 +302,11 @@ class _LineChartSample13State extends State<LineChartSample13> {
     );
   }
 
-  Widget _bottomTitles(double value, TitleMeta meta) {
+  Widget _bottomTitles(
+    int index,
+    double value,
+    TitleMeta meta,
+  ) {
     final day = value.toInt() + 1;
 
     final isDayHovered = _interactedSpotIndex == day - 1;

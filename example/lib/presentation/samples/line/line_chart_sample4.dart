@@ -19,7 +19,7 @@ class LineChartSample4 extends StatelessWidget {
   final Color belowLineColor;
   final Color aboveLineColor;
 
-  Widget bottomTitleWidgets(double value, TitleMeta meta) {
+  Widget bottomTitleWidgets(int index, double value, TitleMeta meta) {
     String text = switch (value.toInt()) {
       0 => 'Jan',
       1 => 'Feb',
@@ -50,7 +50,7 @@ class LineChartSample4 extends StatelessWidget {
     );
   }
 
-  Widget leftTitleWidgets(double value, TitleMeta meta) {
+  Widget leftTitleWidgets(int index, double value, TitleMeta meta) {
     const style = TextStyle(
       color: AppColors.mainTextColor3,
       fontSize: 12,

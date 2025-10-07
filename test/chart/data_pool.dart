@@ -585,7 +585,8 @@ const FlSpot nullSpot1 = FlSpot.nullSpot;
 final FlSpot nullSpot2 = nullSpot1.copyWith();
 const FlSpot nullSpot3 = FlSpot.nullSpot;
 
-Widget getTitles(double value, TitleMeta meta) => const Text('sallam');
+Widget getTitles(int index, double value, TitleMeta meta) =>
+    const Text('sallam');
 
 TextStyle getTextStyles(BuildContext context, double value) =>
     const TextStyle(color: Colors.green);

@@ -277,7 +277,7 @@ class CandlestickChartSample1State extends State<CandlestickChartSample1> {
     });
   }
 
-  Widget _bottomTitles(double value, TitleMeta meta) {
+  Widget _bottomTitles(int index, double value, TitleMeta meta) {
     final day = value.toInt() + 1;
 
     final isImportantToShow = day % 5 == 0 || day == 1;
@@ -299,7 +299,7 @@ class CandlestickChartSample1State extends State<CandlestickChartSample1> {
     );
   }
 
-  Widget _leftTitles(double value, TitleMeta meta) {
+  Widget _leftTitles(int index, double value, TitleMeta meta) {
     return SideTitleWidget(
       meta: meta,
       child: Text(

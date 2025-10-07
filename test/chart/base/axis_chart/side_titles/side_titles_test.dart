@@ -96,7 +96,8 @@ void main() {
                       axisNameWidget: const Text('Left Titles'),
                       sideTitles: SideTitles(
                         showTitles: true,
-                        getTitlesWidget: (double value, TitleMeta meta) {
+                        getTitlesWidget:
+                            (int index, double value, TitleMeta meta) {
                           return Text('L-${value.toInt()}');
                         },
                         interval: 1,
@@ -144,7 +145,8 @@ void main() {
                       axisNameWidget: const Text('Left Titles'),
                       sideTitles: SideTitles(
                         showTitles: true,
-                        getTitlesWidget: (double value, TitleMeta meta) {
+                        getTitlesWidget:
+                            (int index, double value, TitleMeta meta) {
                           return Text('L-${value.toInt()}');
                         },
                         interval: 1,
