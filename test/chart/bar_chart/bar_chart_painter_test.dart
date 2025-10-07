@@ -1,3 +1,5 @@
+import 'dart:ui' as ui show Gradient;
+
 import 'package:fl_chart/fl_chart.dart';
 import 'package:fl_chart/src/chart/bar_chart/bar_chart_helper.dart';
 import 'package:fl_chart/src/chart/bar_chart/bar_chart_painter.dart';
@@ -83,6 +85,484 @@ void main() {
         holder,
       );
       Utils.changeInstance(utilsMainInstance);
+    });
+  });
+
+  group('scaling related', () {
+    final utilsMainInstance = Utils();
+    late MockUtils mockUtils;
+
+    setUp(() {
+      mockUtils = MockUtils();
+      Utils.changeInstance(mockUtils);
+
+      when(mockUtils.getThemeAwareTextStyle(any, any))
+          .thenAnswer((realInvocation) => textStyle1);
+      when(mockUtils.calculateRotationOffset(any, any))
+          .thenAnswer((realInvocation) => Offset.zero);
+      when(mockUtils.convertRadiusToSigma(any))
+          .thenAnswer((realInvocation) => 4.0);
+      when(mockUtils.getEfficientInterval(any, any))
+          .thenAnswer((realInvocation) => 1.0);
+      when(mockUtils.getBestInitialIntervalValue(any, any, any))
+          .thenAnswer((realInvocation) => 1.0);
+      when(mockUtils.normalizeBorderRadius(any, any))
+          .thenAnswer((realInvocation) => BorderRadius.zero);
+      when(mockUtils.normalizeBorderSide(any, any)).thenAnswer(
+        (realInvocation) => const BorderSide(color: MockData.color0),
+      );
+    });
+
+    tearDown(() {
+      Utils.changeInstance(utilsMainInstance);
+    });
+
+    test('clips to canvas size if chart virtual rect is provided', () {
+      const viewSize = Size(400, 400);
+      final chartVirtualRect = (Offset.zero & viewSize).inflate(100);
+
+      final barGroups = [
+        BarChartGroupData(
+          x: 0,
+          barRods: [
+            BarChartRodData(
+              toY: 10,
+              width: 10,
+              color: const Color(0x00000000),
+              borderRadius: const BorderRadius.all(Radius.circular(0.1)),
+            ),
+            BarChartRodData(
+              toY: 8,
+              width: 11,
+              color: const Color(0x11111111),
+              borderRadius: const BorderRadius.all(Radius.circular(0.2)),
+            ),
+            BarChartRodData(
+              toY: 8,
+              width: 12,
+              color: const Color(0x22222222),
+              borderRadius: const BorderRadius.all(Radius.circular(0.3)),
+            ),
+          ],
+          barsSpace: 5,
+          showingTooltipIndicators: [
+            1,
+            2,
+          ],
+        ),
+        BarChartGroupData(
+          x: 1,
+          barRods: [
+            BarChartRodData(
+              toY: 10,
+              width: 10,
+              borderRadius: const BorderRadius.all(Radius.circular(0.4)),
+            ),
+            BarChartRodData(toY: 8, width: 10),
+          ],
+          barsSpace: 5,
+        ),
+        BarChartGroupData(
+          x: 2,
+          barRods: [
+            BarChartRodData(toY: 10, width: 10),
+            BarChartRodData(toY: 8, width: 10),
+            BarChartRodData(toY: 8, width: 10),
+            BarChartRodData(toY: 8, width: 10),
+          ],
+          barsSpace: 5,
+        ),
+      ];
+
+      final tooltipData = BarTouchTooltipData(
+        tooltipBorderRadius: BorderRadius.circular(8),
+        getTooltipColor: (group) => const Color(0xf33f33f3),
+        maxContentWidth: 80,
+        rotateAngle: 12,
+        tooltipBorder: const BorderSide(color: Color(0xf33f33f3), width: 2),
+        getTooltipItem: (
+          group,
+          groupIndex,
+          rod,
+          rodIndex,
+        ) {
+          return BarTooltipItem(
+            'helllo1',
+            textStyle1,
+            textAlign: TextAlign.right,
+            textDirection: TextDirection.rtl,
+            children: [
+              const TextSpan(text: 'helllo2'),
+              const TextSpan(text: 'helllo3'),
+            ],
+          );
+        },
+      );
+
+      final (minY, maxY) = BarChartHelper().calculateMaxAxisValues(barGroups);
+
+      final data = BarChartData(
+        groupsSpace: 10,
+        barGroups: barGroups,
+        barTouchData: BarTouchData(
+          touchTooltipData: tooltipData,
+        ),
+        alignment: BarChartAlignment.center,
+        minY: minY,
+        maxY: maxY,
+      );
+
+      final barChartPainter = BarChartPainter();
+      final holder = PaintHolder<BarChartData>(
+        data,
+        data,
+        TextScaler.noScaling,
+        chartVirtualRect,
+      );
+
+      final mockBuildContext = MockBuildContext();
+      final mockCanvasWrapper = MockCanvasWrapper();
+      when(mockCanvasWrapper.size).thenReturn(viewSize);
+      when(mockCanvasWrapper.canvas).thenReturn(MockCanvas());
+
+      barChartPainter.paint(
+        mockBuildContext,
+        mockCanvasWrapper,
+        holder,
+      );
+
+      final canvasRect = Offset.zero & viewSize;
+      verifyInOrder([
+        mockCanvasWrapper.saveLayer(canvasRect, any),
+        mockCanvasWrapper.clipRect(canvasRect),
+        mockCanvasWrapper.drawRRect(any, any),
+        mockCanvasWrapper.restore(),
+        mockCanvasWrapper.drawRotated(
+          size: anyNamed('size'),
+          rotationOffset: anyNamed('rotationOffset'),
+          drawOffset: anyNamed('drawOffset'),
+          angle: anyNamed('angle'),
+          drawCallback: anyNamed('drawCallback'),
+        ),
+      ]);
+    });
+
+    test('only draws points within canvas when chart virtual rect is provided',
+        () {
+      const viewSize = Size(200, 200);
+      const zoomedSize = Size(300, 300);
+      final chartVirtualRect = const Offset(0, -150) & zoomedSize;
+      const maxToY = 10.0; // Y coordinate -150 - outside of canvas
+      const minToY = 5.0; // Y coordinate 150 - inside of canvas
+
+      final barGroups = [
+        BarChartGroupData(
+          x: 0,
+          barRods: [
+            BarChartRodData(
+              toY: maxToY,
+              width: 10,
+              color: const Color(0x00000000),
+              borderRadius: const BorderRadius.all(Radius.circular(0.1)),
+            ),
+            BarChartRodData(
+              toY: minToY,
+              width: 11,
+              color: const Color(0x11111111),
+              borderRadius: const BorderRadius.all(Radius.circular(0.2)),
+            ),
+          ],
+          barsSpace: 5,
+          showingTooltipIndicators: [
+            0,
+            1,
+          ],
+        ),
+      ];
+
+      final tooltipData = BarTouchTooltipData(
+        tooltipBorderRadius: BorderRadius.circular(8),
+        getTooltipColor: (group) => const Color(0xf33f33f3),
+        maxContentWidth: 80,
+        rotateAngle: 12,
+        tooltipBorder: const BorderSide(color: Color(0xf33f33f3), width: 2),
+        getTooltipItem: (
+          group,
+          groupIndex,
+          rod,
+          rodIndex,
+        ) {
+          return BarTooltipItem(
+            'helllo1',
+            textStyle1,
+            textAlign: TextAlign.right,
+            textDirection: TextDirection.rtl,
+            children: [
+              const TextSpan(text: 'helllo2'),
+              const TextSpan(text: 'helllo3'),
+            ],
+          );
+        },
+      );
+
+      final (minY, maxY) = BarChartHelper().calculateMaxAxisValues(barGroups);
+
+      final data = BarChartData(
+        groupsSpace: 10,
+        barGroups: barGroups,
+        barTouchData: BarTouchData(
+          touchTooltipData: tooltipData,
+        ),
+        alignment: BarChartAlignment.center,
+        minY: minY,
+        maxY: maxY,
+      );
+
+      final barChartPainter = BarChartPainter();
+      final holder = PaintHolder<BarChartData>(
+        data,
+        data,
+        TextScaler.noScaling,
+        chartVirtualRect,
+      );
+
+      final mockBuildContext = MockBuildContext();
+      final mockCanvasWrapper = MockCanvasWrapper();
+      when(mockCanvasWrapper.size).thenReturn(viewSize);
+      when(mockCanvasWrapper.canvas).thenReturn(MockCanvas());
+
+      barChartPainter.paint(
+        mockBuildContext,
+        mockCanvasWrapper,
+        holder,
+      );
+
+      verify(
+        mockCanvasWrapper.drawRotated(
+          size: anyNamed('size'),
+          rotationOffset: anyNamed('rotationOffset'),
+          drawOffset: anyNamed('drawOffset'),
+          angle: anyNamed('angle'),
+          drawCallback: anyNamed('drawCallback'),
+        ),
+      ).called(1);
+    });
+
+    test('does not clip if chart virtual rect is null', () {
+      {
+        const viewSize = Size(400, 400);
+
+        final barGroups = [
+          BarChartGroupData(
+            x: 0,
+            barRods: [
+              BarChartRodData(
+                toY: 10,
+                width: 10,
+                color: const Color(0x00000000),
+                borderRadius: const BorderRadius.all(Radius.circular(0.1)),
+              ),
+              BarChartRodData(
+                toY: 8,
+                width: 11,
+                color: const Color(0x11111111),
+                borderRadius: const BorderRadius.all(Radius.circular(0.2)),
+              ),
+              BarChartRodData(
+                toY: 8,
+                width: 12,
+                color: const Color(0x22222222),
+                borderRadius: const BorderRadius.all(Radius.circular(0.3)),
+              ),
+            ],
+            barsSpace: 5,
+            showingTooltipIndicators: [
+              1,
+              2,
+            ],
+          ),
+          BarChartGroupData(
+            x: 1,
+            barRods: [
+              BarChartRodData(
+                toY: 10,
+                width: 10,
+                borderRadius: const BorderRadius.all(Radius.circular(0.4)),
+              ),
+              BarChartRodData(toY: 8, width: 10),
+            ],
+            barsSpace: 5,
+          ),
+          BarChartGroupData(
+            x: 2,
+            barRods: [
+              BarChartRodData(toY: 10, width: 10),
+              BarChartRodData(toY: 8, width: 10),
+              BarChartRodData(toY: 8, width: 10),
+              BarChartRodData(toY: 8, width: 10),
+            ],
+            barsSpace: 5,
+          ),
+        ];
+
+        final tooltipData = BarTouchTooltipData(
+          tooltipBorderRadius: BorderRadius.circular(8),
+          getTooltipColor: (group) => const Color(0xf33f33f3),
+          maxContentWidth: 80,
+          rotateAngle: 12,
+          tooltipBorder: const BorderSide(color: Color(0xf33f33f3), width: 2),
+          getTooltipItem: (
+            group,
+            groupIndex,
+            rod,
+            rodIndex,
+          ) {
+            return BarTooltipItem(
+              'helllo1',
+              textStyle1,
+              textAlign: TextAlign.right,
+              textDirection: TextDirection.rtl,
+              children: [
+                const TextSpan(text: 'helllo2'),
+                const TextSpan(text: 'helllo3'),
+              ],
+            );
+          },
+        );
+
+        final (minY, maxY) = BarChartHelper().calculateMaxAxisValues(barGroups);
+
+        final data = BarChartData(
+          groupsSpace: 10,
+          barGroups: barGroups,
+          barTouchData: BarTouchData(
+            touchTooltipData: tooltipData,
+          ),
+          alignment: BarChartAlignment.center,
+          minY: minY,
+          maxY: maxY,
+        );
+
+        final barChartPainter = BarChartPainter();
+        final holder = PaintHolder<BarChartData>(
+          data,
+          data,
+          TextScaler.noScaling,
+        );
+
+        final mockBuildContext = MockBuildContext();
+        final mockCanvasWrapper = MockCanvasWrapper();
+        when(mockCanvasWrapper.size).thenReturn(viewSize);
+        when(mockCanvasWrapper.canvas).thenReturn(MockCanvas());
+
+        barChartPainter.paint(
+          mockBuildContext,
+          mockCanvasWrapper,
+          holder,
+        );
+
+        final canvasRect = Offset.zero & viewSize;
+        verifyNever(mockCanvasWrapper.saveLayer(canvasRect, any));
+        verifyNever(mockCanvasWrapper.clipRect(canvasRect));
+        verifyNever(mockCanvasWrapper.restore());
+      }
+    });
+
+    test('draws all points if chart virtual rect is null', () {
+      const viewSize = Size(200, 200);
+      const maxToY = 10.0; // Y coordinate -150 - outside of canvas
+      const minToY = 5.0; // Y coordinate 150 - inside of canvas
+
+      final barGroups = [
+        BarChartGroupData(
+          x: 0,
+          barRods: [
+            BarChartRodData(
+              toY: maxToY,
+              width: 10,
+              color: const Color(0x00000000),
+              borderRadius: const BorderRadius.all(Radius.circular(0.1)),
+            ),
+            BarChartRodData(
+              toY: minToY,
+              width: 11,
+              color: const Color(0x11111111),
+              borderRadius: const BorderRadius.all(Radius.circular(0.2)),
+            ),
+          ],
+          barsSpace: 5,
+          showingTooltipIndicators: [
+            0,
+            1,
+          ],
+        ),
+      ];
+
+      final tooltipData = BarTouchTooltipData(
+        tooltipBorderRadius: BorderRadius.circular(8),
+        getTooltipColor: (group) => const Color(0xf33f33f3),
+        maxContentWidth: 80,
+        rotateAngle: 12,
+        tooltipBorder: const BorderSide(color: Color(0xf33f33f3), width: 2),
+        getTooltipItem: (
+          group,
+          groupIndex,
+          rod,
+          rodIndex,
+        ) {
+          return BarTooltipItem(
+            'helllo1',
+            textStyle1,
+            textAlign: TextAlign.right,
+            textDirection: TextDirection.rtl,
+            children: [
+              const TextSpan(text: 'helllo2'),
+              const TextSpan(text: 'helllo3'),
+            ],
+          );
+        },
+      );
+
+      final (minY, maxY) = BarChartHelper().calculateMaxAxisValues(barGroups);
+
+      final data = BarChartData(
+        groupsSpace: 10,
+        barGroups: barGroups,
+        barTouchData: BarTouchData(
+          touchTooltipData: tooltipData,
+        ),
+        alignment: BarChartAlignment.center,
+        minY: minY,
+        maxY: maxY,
+      );
+
+      final barChartPainter = BarChartPainter();
+      final holder = PaintHolder<BarChartData>(
+        data,
+        data,
+        TextScaler.noScaling,
+      );
+
+      final mockBuildContext = MockBuildContext();
+      final mockCanvasWrapper = MockCanvasWrapper();
+      when(mockCanvasWrapper.size).thenReturn(viewSize);
+      when(mockCanvasWrapper.canvas).thenReturn(MockCanvas());
+
+      barChartPainter.paint(
+        mockBuildContext,
+        mockCanvasWrapper,
+        holder,
+      );
+
+      verify(
+        mockCanvasWrapper.drawRotated(
+          size: anyNamed('size'),
+          rotationOffset: anyNamed('rotationOffset'),
+          drawOffset: anyNamed('drawOffset'),
+          angle: anyNamed('angle'),
+          drawCallback: anyNamed('drawCallback'),
+        ),
+      ).called(2);
     });
   });
 
@@ -409,7 +889,10 @@ void main() {
         ),
         true,
       );
-      expect(results[0]['paint_color'] as Color, const Color(0x00000000));
+      expect(
+        results[0]['paint_color'] as Color,
+        isSameColorAs(const Color(0x00000000)),
+      );
 
       expect(
         HelperMethods.equalsRRects(
@@ -424,7 +907,10 @@ void main() {
         ),
         true,
       );
-      expect(results[1]['paint_color'] as Color, const Color(0x11111111));
+      expect(
+        results[1]['paint_color'] as Color,
+        isSameColorAs(const Color(0x11111111)),
+      );
 
       expect(
         HelperMethods.equalsRRects(
@@ -439,7 +925,10 @@ void main() {
         ),
         true,
       );
-      expect(results[2]['paint_color'] as Color, const Color(0x22222222));
+      expect(
+        results[2]['paint_color'] as Color,
+        isSameColorAs(const Color(0x22222222)),
+      );
 
       expect(
         HelperMethods.equalsRRects(
@@ -674,7 +1163,10 @@ void main() {
         ),
         true,
       );
-      expect(results[0]['paint_color'] as Color, const Color(0x00000000));
+      expect(
+        results[0]['paint_color'] as Color,
+        isSameColorAs(const Color(0x00000000)),
+      );
 
       expect(
         HelperMethods.equalsRRects(
@@ -689,7 +1181,10 @@ void main() {
         ),
         true,
       );
-      expect(results[1]['paint_color'] as Color, const Color(0x11111111));
+      expect(
+        results[1]['paint_color'] as Color,
+        isSameColorAs(const Color(0x11111111)),
+      );
 
       expect(
         HelperMethods.equalsRRects(
@@ -704,7 +1199,10 @@ void main() {
         ),
         true,
       );
-      expect(results[2]['paint_color'] as Color, const Color(0x22222222));
+      expect(
+        results[2]['paint_color'] as Color,
+        isSameColorAs(const Color(0x22222222)),
+      );
 
       expect(
         HelperMethods.equalsRRects(
@@ -760,17 +1258,46 @@ void main() {
               toY: 10,
               color: const Color(0x00000000),
               rodStackItems: [
-                BarChartRodStackItem(-5, -10, const Color(0x11111111)),
-                BarChartRodStackItem(0, -5, const Color(0x22222222)),
-                BarChartRodStackItem(0, 5, const Color(0x33333333)),
-                BarChartRodStackItem(5, 10, const Color(0x44444444)),
+                BarChartRodStackItem(
+                  -5,
+                  -10,
+                  const Color(0x11111111),
+                  label: '5',
+                ),
+                BarChartRodStackItem(
+                  0,
+                  -5,
+                  const Color(0x22222222),
+                  label: '5',
+                ),
+                BarChartRodStackItem(
+                  0,
+                  5,
+                  const Color(0x33333333),
+                  label: '5',
+                ),
+                BarChartRodStackItem(
+                  5,
+                  10,
+                  null,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFF0000), Color(0xFF00FF00)],
+                  ),
+                  label: '5',
+                ),
               ],
             ),
           ],
         ),
       ];
 
-      final data = BarChartData(barGroups: barGroups);
+      final (minY, maxY) = BarChartHelper().calculateMaxAxisValues(barGroups);
+
+      final data = BarChartData(
+        barGroups: barGroups,
+        minY: minY,
+        maxY: maxY,
+      );
 
       final barChartPainter = BarChartPainter();
       final holder =
@@ -793,15 +1320,36 @@ void main() {
         final paint = inv.positionalArguments[1] as Paint;
         results.add({
           'paint_color': paint.color,
+          'gradient': paint.shader is ui.Gradient,
         });
       });
 
       barChartPainter.drawBars(mockCanvasWrapper, barGroupsPosition, holder);
       expect(results.length, 5);
-      expect(results[1]['paint_color'], const Color(0x11111111));
-      expect(results[2]['paint_color'], const Color(0x22222222));
-      expect(results[3]['paint_color'], const Color(0x33333333));
-      expect(results[4]['paint_color'], const Color(0x44444444));
+      expect(
+        results[1]['paint_color'],
+        isSameColorAs(const Color(0x11111111)),
+      );
+      expect(
+        results[2]['paint_color'],
+        isSameColorAs(const Color(0x22222222)),
+      );
+      expect(
+        results[3]['paint_color'],
+        isSameColorAs(const Color(0x33333333)),
+      );
+      expect(
+        results[3]['gradient'],
+        false,
+      );
+      expect(
+        results[4]['paint_color'],
+        isSameColorAs(const Color(0xFF000000)),
+      );
+      expect(
+        results[4]['gradient'],
+        true,
+      );
     });
 
     test('test 4', () {
@@ -1016,6 +1564,251 @@ void main() {
     });
   });
 
+  group('drawBars() - label tests', () {
+    late MockUtils mockUtils;
+    final utilsMainInstance = Utils();
+
+    setUp(() {
+      mockUtils = MockUtils();
+      Utils.changeInstance(mockUtils);
+      when(mockUtils.getThemeAwareTextStyle(any, any))
+          .thenAnswer((realInvocation) => textStyle1);
+      when(mockUtils.calculateRotationOffset(any, any))
+          .thenAnswer((realInvocation) => Offset.zero);
+      when(mockUtils.convertRadiusToSigma(any))
+          .thenAnswer((realInvocation) => 4.0);
+      when(mockUtils.getEfficientInterval(any, any))
+          .thenAnswer((realInvocation) => 1.0);
+      when(mockUtils.getBestInitialIntervalValue(any, any, any))
+          .thenAnswer((realInvocation) => 1.0);
+      when(mockUtils.normalizeBorderRadius(any, any))
+          .thenAnswer((realInvocation) => BorderRadius.zero);
+      when(mockUtils.normalizeBorderSide(any, any)).thenAnswer(
+        (realInvocation) => const BorderSide(color: MockData.color0),
+      );
+    });
+
+    tearDown(() {
+      Utils.changeInstance(utilsMainInstance);
+    });
+
+    test('should render simple stack item labels', () {
+      const viewSize = Size(200, 100);
+
+      final barGroups = [
+        BarChartGroupData(
+          x: 0,
+          barRods: [
+            BarChartRodData(
+              toY: 10,
+              width: 20,
+              color: Colors.transparent,
+              rodStackItems: [
+                BarChartRodStackItem(
+                  0,
+                  5,
+                  Colors.red,
+                  label: 'Label 1',
+                  labelStyle: const TextStyle(fontSize: 15),
+                ),
+                BarChartRodStackItem(
+                  5,
+                  10,
+                  Colors.blue,
+                  label: 'Label 2',
+                ),
+              ],
+            ),
+          ],
+        ),
+      ];
+
+      final data = BarChartData(
+        titlesData: const FlTitlesData(show: false),
+        barGroups: barGroups,
+        minY: 0,
+        maxY: 10,
+      );
+
+      final barChartPainter = BarChartPainter();
+      final holder =
+          PaintHolder<BarChartData>(data, data, TextScaler.noScaling);
+
+      final mockCanvas = MockCanvas();
+      final mockCanvasWrapper = MockCanvasWrapper();
+      when(mockCanvasWrapper.size).thenAnswer((realInvocation) => viewSize);
+      when(mockCanvasWrapper.canvas).thenReturn(mockCanvas);
+      when(mockCanvasWrapper.save()).thenReturn(null);
+      when(mockCanvasWrapper.restore()).thenReturn(null);
+      when(mockCanvasWrapper.translate(any, any)).thenReturn(null);
+      when(mockCanvasWrapper.rotate(any)).thenReturn(null);
+      when(mockCanvasWrapper.drawRRect(any, any)).thenReturn(null);
+
+      final paragraphs = <Map<String, dynamic>>[];
+      when(mockCanvas.drawParagraph(captureAny, captureAny)).thenAnswer((inv) {
+        final paragraph = inv.positionalArguments[0];
+        final offset = inv.positionalArguments[1] as Offset;
+        paragraphs.add({
+          'paragraph': paragraph,
+          'offset': offset,
+        });
+        return;
+      });
+
+      final groupsX = data.calculateGroupsX(viewSize.width);
+      final barGroupsPosition = barChartPainter.calculateGroupAndBarsPosition(
+        viewSize,
+        groupsX,
+        barGroups,
+      );
+
+      barChartPainter.drawBars(mockCanvasWrapper, barGroupsPosition, holder);
+
+      expect(paragraphs.length, 2, reason: 'Should have drawn 2 labels');
+    });
+
+    test('should render long stack item labels', () {
+      const viewSize = Size(200, 100);
+
+      final barGroups = [
+        BarChartGroupData(
+          x: 0,
+          barRods: [
+            BarChartRodData(
+              toY: 10,
+              width: 20,
+              color: Colors.transparent,
+              rodStackItems: [
+                BarChartRodStackItem(
+                  0,
+                  5,
+                  Colors.red,
+                  label: 'This is a very long label that might not fit',
+                  labelStyle: const TextStyle(fontSize: 12),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ];
+
+      final data = BarChartData(
+        titlesData: const FlTitlesData(show: false),
+        barGroups: barGroups,
+        minY: 0,
+        maxY: 10,
+      );
+
+      final barChartPainter = BarChartPainter();
+      final holder =
+          PaintHolder<BarChartData>(data, data, TextScaler.noScaling);
+
+      final mockCanvas = MockCanvas();
+      final mockCanvasWrapper = MockCanvasWrapper();
+      when(mockCanvasWrapper.size).thenAnswer((realInvocation) => viewSize);
+      when(mockCanvasWrapper.canvas).thenReturn(mockCanvas);
+      when(mockCanvasWrapper.save()).thenReturn(null);
+      when(mockCanvasWrapper.restore()).thenReturn(null);
+      when(mockCanvasWrapper.translate(any, any)).thenReturn(null);
+      when(mockCanvasWrapper.rotate(any)).thenReturn(null);
+      when(mockCanvasWrapper.drawRRect(any, any)).thenReturn(null);
+
+      final paragraphs = <Map<String, dynamic>>[];
+      when(mockCanvas.drawParagraph(captureAny, captureAny)).thenAnswer((inv) {
+        final paragraph = inv.positionalArguments[0];
+        final offset = inv.positionalArguments[1] as Offset;
+        paragraphs.add({
+          'paragraph': paragraph,
+          'offset': offset,
+        });
+        return;
+      });
+
+      final groupsX = data.calculateGroupsX(viewSize.width);
+      final barGroupsPosition = barChartPainter.calculateGroupAndBarsPosition(
+        viewSize,
+        groupsX,
+        barGroups,
+      );
+
+      barChartPainter.drawBars(mockCanvasWrapper, barGroupsPosition, holder);
+
+      expect(paragraphs.length, 1, reason: 'Should have drawn 1 long label');
+    });
+
+    test('should render labels with special characters and emojis', () {
+      const viewSize = Size(200, 100);
+
+      final barGroups = [
+        BarChartGroupData(
+          x: 0,
+          barRods: [
+            BarChartRodData(
+              toY: 10,
+              width: 20,
+              color: Colors.transparent,
+              rodStackItems: [
+                BarChartRodStackItem(
+                  0,
+                  10,
+                  Colors.purple,
+                  label: 'Label with emojis 🎯 & symbols!',
+                  labelStyle: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ];
+
+      final data = BarChartData(
+        titlesData: const FlTitlesData(show: false),
+        barGroups: barGroups,
+        minY: 0,
+        maxY: 10,
+      );
+
+      final barChartPainter = BarChartPainter();
+      final holder =
+          PaintHolder<BarChartData>(data, data, TextScaler.noScaling);
+
+      final mockCanvas = MockCanvas();
+      final mockCanvasWrapper = MockCanvasWrapper();
+      when(mockCanvasWrapper.size).thenAnswer((realInvocation) => viewSize);
+      when(mockCanvasWrapper.canvas).thenReturn(mockCanvas);
+      when(mockCanvasWrapper.save()).thenReturn(null);
+      when(mockCanvasWrapper.restore()).thenReturn(null);
+      when(mockCanvasWrapper.translate(any, any)).thenReturn(null);
+      when(mockCanvasWrapper.rotate(any)).thenReturn(null);
+      when(mockCanvasWrapper.drawRRect(any, any)).thenReturn(null);
+
+      final paragraphs = <Map<String, dynamic>>[];
+      when(mockCanvas.drawParagraph(captureAny, captureAny)).thenAnswer((inv) {
+        final paragraph = inv.positionalArguments[0];
+        final offset = inv.positionalArguments[1] as Offset;
+        paragraphs.add({
+          'paragraph': paragraph,
+          'offset': offset,
+        });
+        return;
+      });
+
+      final groupsX = data.calculateGroupsX(viewSize.width);
+      final barGroupsPosition = barChartPainter.calculateGroupAndBarsPosition(
+        viewSize,
+        groupsX,
+        barGroups,
+      );
+
+      barChartPainter.drawBars(mockCanvasWrapper, barGroupsPosition, holder);
+
+      expect(
+        paragraphs.length,
+        1,
+        reason: 'Should have drawn 1 label with special characters',
+      );
+    });
+  });
   group('drawTouchTooltip()', () {
     test('test 1', () {
       final mockUtils = MockUtils();
@@ -1084,7 +1877,7 @@ void main() {
       ];
 
       final tooltipData = BarTouchTooltipData(
-        tooltipRoundedRadius: 8,
+        tooltipBorderRadius: BorderRadius.circular(8),
         getTooltipColor: (group) => const Color(0xf33f33f3),
         maxContentWidth: 80,
         rotateAngle: 12,
@@ -1176,7 +1969,7 @@ void main() {
       expect(rrect.top, -106);
 
       final bgTooltipPaint = result1.captured[1] as Paint;
-      expect(bgTooltipPaint.color, const Color(0xf33f33f3));
+      expect(bgTooltipPaint.color, isSameColorAs(const Color(0xf33f33f3)));
       expect(bgTooltipPaint.style, PaintingStyle.fill);
 
       final rRectBorder = result1.captured[2] as RRect;
@@ -1187,7 +1980,7 @@ void main() {
       expect(rRectBorder.height, 90);
       expect(rRectBorder.left, -22.5);
       expect(rRectBorder.top, -106);
-      expect(paintBorder.color, const Color(0xf33f33f3));
+      expect(paintBorder.color, isSameColorAs(const Color(0xf33f33f3)));
       expect(paintBorder.strokeWidth, 2);
       expect(paintBorder.style, PaintingStyle.stroke);
 
@@ -1281,7 +2074,10 @@ void main() {
       ];
 
       final tooltipData = BarTouchTooltipData(
-        tooltipRoundedRadius: 8,
+        tooltipBorderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(10),
+          topRight: Radius.circular(8),
+        ),
         getTooltipColor: (group) => const Color(0xf33f33f3),
         maxContentWidth: 80,
         rotateAngle: 12,
@@ -1369,25 +2165,31 @@ void main() {
           verify(mockCanvasWrapper.drawRRect(captureAny, captureAny))
             ..called(2);
       final rrect = result1.captured[0] as RRect;
-      expect(rrect.blRadius, const Radius.circular(8));
+      expect(rrect.tlRadius, const Radius.circular(10));
+      expect(rrect.trRadius, const Radius.circular(8));
+      expect(rrect.blRadius, Radius.zero);
+      expect(rrect.brRadius, Radius.zero);
       expect(rrect.width, 112);
       expect(rrect.height, 90);
       expect(rrect.left, -80);
       expect(rrect.top, 116);
 
       final bgTooltipPaint = result1.captured[1] as Paint;
-      expect(bgTooltipPaint.color, const Color(0xf33f33f3));
+      expect(bgTooltipPaint.color, isSameColorAs(const Color(0xf33f33f3)));
       expect(bgTooltipPaint.style, PaintingStyle.fill);
 
       final rRectBorder = result1.captured[2] as RRect;
       final paintBorder = result1.captured[3] as Paint;
 
-      expect(rRectBorder.blRadius, const Radius.circular(8));
+      expect(rRectBorder.tlRadius, const Radius.circular(10));
+      expect(rRectBorder.trRadius, const Radius.circular(8));
+      expect(rRectBorder.blRadius, Radius.zero);
+      expect(rRectBorder.brRadius, Radius.zero);
       expect(rRectBorder.width, 112);
       expect(rRectBorder.height, 90);
       expect(rRectBorder.left, -80);
       expect(rRectBorder.top, 116);
-      expect(paintBorder.color, const Color(0xf33f33f3));
+      expect(paintBorder.color, isSameColorAs(const Color(0xf33f33f3)));
       expect(paintBorder.strokeWidth, 2);
       expect(paintBorder.style, PaintingStyle.stroke);
 
@@ -1452,7 +2254,7 @@ void main() {
       ];
 
       final tooltipData = BarTouchTooltipData(
-        tooltipRoundedRadius: 8,
+        tooltipBorderRadius: BorderRadius.circular(8),
         getTooltipColor: (group) => const Color(0xf33f33f3),
         maxContentWidth: 8000,
         rotateAngle: 12,
@@ -1551,7 +2353,7 @@ void main() {
       expect(rrect.top, -6934.0);
 
       final bgTooltipPaint = result1.captured[1] as Paint;
-      expect(bgTooltipPaint.color, const Color(0xf33f33f3));
+      expect(bgTooltipPaint.color, isSameColorAs(const Color(0xf33f33f3)));
       expect(bgTooltipPaint.style, PaintingStyle.fill);
 
       final rRectBorder = result1.captured[2] as RRect;
@@ -1562,7 +2364,7 @@ void main() {
       expect(rRectBorder.height, 7034.0);
       expect(rRectBorder.left, -2436);
       expect(rRectBorder.top, -6934.0);
-      expect(paintBorder.color, const Color(0xf33f33f3));
+      expect(paintBorder.color, isSameColorAs(const Color(0xf33f33f3)));
       expect(paintBorder.strokeWidth, 2);
       expect(paintBorder.style, PaintingStyle.stroke);
 
@@ -1586,19 +2388,22 @@ void main() {
           0,
           3,
           const Color(0x11111110),
-          const BorderSide(color: Color(0x11111111)),
+          label: '5',
+          borderSide: const BorderSide(color: Color(0x11111111)),
         ),
         BarChartRodStackItem(
           3,
           8,
           const Color(0x22222220),
-          const BorderSide(color: Color(0x22222221), width: 2),
+          label: '5',
+          borderSide: const BorderSide(color: Color(0x22222221), width: 2),
         ),
         BarChartRodStackItem(
           8,
           10,
           const Color(0x33333330),
-          const BorderSide(color: Color(0x33333331), width: 3),
+          label: '5',
+          borderSide: const BorderSide(color: Color(0x33333331), width: 3),
         ),
       ];
 
@@ -1619,7 +2424,7 @@ void main() {
       final data = BarChartData(
         groupsSpace: 10,
         barGroups: barGroups,
-        barTouchData: BarTouchData(),
+        barTouchData: const BarTouchData(),
         minY: minY,
         maxY: maxY,
       );
@@ -1710,7 +2515,10 @@ void main() {
           bottomRight: const Radius.circular(12),
         ),
       );
-      expect(results[0]['paint.color'], const Color(0x11111111));
+      expect(
+        results[0]['paint.color'],
+        isSameColorAs(const Color(0x11111111)),
+      );
       expect(results[0]['paint.strokeWidth'], 1.0);
 
       expect(
@@ -1722,7 +2530,10 @@ void main() {
           70,
         ),
       );
-      expect(results[1]['paint.color'], const Color(0x22222221));
+      expect(
+        results[1]['paint.color'],
+        isSameColorAs(const Color(0x22222221)),
+      );
       expect(results[1]['paint.strokeWidth'], 2.0);
 
       expect(
@@ -1734,7 +2545,10 @@ void main() {
           20,
         ),
       );
-      expect(results[2]['paint.color'], const Color(0x33333331));
+      expect(
+        results[2]['paint.color'],
+        isSameColorAs(const Color(0x33333331)),
+      );
       expect(results[2]['paint.strokeWidth'], 3.0);
     });
   });
@@ -1799,9 +2613,9 @@ void main() {
         titlesData: const FlTitlesData(show: false),
         alignment: BarChartAlignment.center,
         groupsSpace: 10,
-        barTouchData: BarTouchData(
+        barTouchData: const BarTouchData(
           handleBuiltInTouches: true,
-          touchExtraThreshold: const EdgeInsets.all(1),
+          touchExtraThreshold: EdgeInsets.all(1),
         ),
         minY: minY,
         maxY: maxY,
@@ -1876,7 +2690,12 @@ void main() {
               color: const Color(0x00000000),
               borderRadius: const BorderRadius.all(Radius.circular(0.1)),
               rodStackItems: [
-                BarChartRodStackItem(0, 5, const Color(0xFF0F0F0F)),
+                BarChartRodStackItem(
+                  0,
+                  5,
+                  const Color(0xFF0F0F0F),
+                  label: '5',
+                ),
               ],
             ),
           ],
@@ -1902,9 +2721,9 @@ void main() {
         titlesData: const FlTitlesData(show: false),
         alignment: BarChartAlignment.center,
         groupsSpace: 10,
-        barTouchData: BarTouchData(
+        barTouchData: const BarTouchData(
           handleBuiltInTouches: true,
-          touchExtraThreshold: const EdgeInsets.all(1),
+          touchExtraThreshold: EdgeInsets.all(1),
         ),
         minY: minY,
         maxY: maxY,
@@ -1988,11 +2807,11 @@ void main() {
         groupsSpace: 10,
         minY: -10,
         maxY: 15,
-        barTouchData: BarTouchData(
+        barTouchData: const BarTouchData(
           enabled: true,
           handleBuiltInTouches: true,
           allowTouchBarBackDraw: true,
-          touchExtraThreshold: const EdgeInsets.all(1),
+          touchExtraThreshold: EdgeInsets.all(1),
         ),
       );
 
@@ -2021,6 +2840,135 @@ void main() {
       expect(result22!.touchedBarGroupIndex, 1);
       expect(result22.touchedRodDataIndex, 0);
     });
+
+    test(
+      'returns null when chart virtual rect is provided and touch is outside '
+      'of canvas',
+      () {
+        const viewSize = Size(50, 50);
+
+        final barGroups = [
+          BarChartGroupData(
+            x: 1,
+            barRods: [
+              BarChartRodData(
+                toY: 5,
+                backDrawRodData: BackgroundBarChartRodData(
+                  show: true,
+                  fromY: -5,
+                  toY: 5,
+                ),
+              ),
+            ],
+          ),
+          BarChartGroupData(
+            x: 1,
+            barRods: [
+              BarChartRodData(
+                toY: -6,
+                backDrawRodData: BackgroundBarChartRodData(
+                  show: true,
+                  fromY: 5,
+                  toY: -6,
+                ),
+              ),
+            ],
+          ),
+        ];
+
+        final data = BarChartData(
+          barGroups: barGroups,
+          titlesData: const FlTitlesData(show: false),
+          alignment: BarChartAlignment.start,
+          groupsSpace: 10,
+          minY: -10,
+          maxY: 15,
+          barTouchData: const BarTouchData(
+            enabled: true,
+            handleBuiltInTouches: true,
+            allowTouchBarBackDraw: true,
+            touchExtraThreshold: EdgeInsets.all(1),
+          ),
+        );
+
+        final painter = BarChartPainter();
+        final holder = PaintHolder<BarChartData>(
+          data,
+          data,
+          TextScaler.noScaling,
+          Offset.zero & const Size(50, 50),
+        );
+
+        final result1 =
+            painter.handleTouch(const Offset(4, 60), viewSize, holder);
+        expect(result1, null);
+      },
+    );
+
+    test(
+      'returns result when chart virtual rect is provided and touch is inside '
+      'of canvas',
+      () {
+        const viewSize = Size(50, 50);
+
+        final barGroups = [
+          BarChartGroupData(
+            x: 1,
+            barRods: [
+              BarChartRodData(
+                toY: 5,
+                backDrawRodData: BackgroundBarChartRodData(
+                  show: true,
+                  fromY: -5,
+                  toY: 5,
+                ),
+              ),
+            ],
+          ),
+          BarChartGroupData(
+            x: 1,
+            barRods: [
+              BarChartRodData(
+                toY: -6,
+                backDrawRodData: BackgroundBarChartRodData(
+                  show: true,
+                  fromY: 5,
+                  toY: -6,
+                ),
+              ),
+            ],
+          ),
+        ];
+
+        final data = BarChartData(
+          barGroups: barGroups,
+          titlesData: const FlTitlesData(show: false),
+          alignment: BarChartAlignment.start,
+          groupsSpace: 10,
+          minY: -10,
+          maxY: 15,
+          barTouchData: const BarTouchData(
+            enabled: true,
+            handleBuiltInTouches: true,
+            allowTouchBarBackDraw: true,
+            touchExtraThreshold: EdgeInsets.all(1),
+          ),
+        );
+
+        final painter = BarChartPainter();
+        final holder = PaintHolder<BarChartData>(
+          data,
+          data,
+          TextScaler.noScaling,
+          Offset.zero & const Size(50, 50),
+        );
+
+        final result1 =
+            painter.handleTouch(const Offset(4, 30), viewSize, holder);
+        expect(result1!.touchedBarGroupIndex, 0);
+        expect(result1.touchedRodDataIndex, 0);
+      },
+    );
   });
 
   group('drawExtraLines()', () {
@@ -2203,9 +3151,9 @@ void main() {
           any,
           argThat(
             const TypeMatcher<Paint>().having(
-              (p0) => p0.color.value,
+              (p0) => p0.color,
               'colors match',
-              equals(Colors.red),
+              isSameColorAs(Colors.red),
             ),
           ),
           holder.data.extraLinesData.verticalLines[0].dashArray,
@@ -2300,9 +3248,9 @@ void main() {
           any,
           argThat(
             const TypeMatcher<Paint>().having(
-              (p0) => p0.color.value,
+              (p0) => p0.color,
               'colors match',
-              equals(Colors.red.value),
+              isSameColorAs(Colors.red),
             ),
           ),
           holder.data.extraLinesData.horizontalLines[0].dashArray,
@@ -2396,9 +3344,9 @@ void main() {
           any,
           captureThat(
             const TypeMatcher<Paint>().having(
-              (p0) => p0.color.value,
+              (p0) => p0.color,
               'colors match',
-              equals(Colors.cyanAccent.value),
+              isSameColorAs(Colors.cyanAccent),
             ),
           ),
           [100, 20],
@@ -2407,7 +3355,7 @@ void main() {
         results.add({
           'from': inv.positionalArguments[0] as Offset,
           'to': inv.positionalArguments[1] as Offset,
-          'paint_color': (inv.positionalArguments[2] as Paint).color.value,
+          'paint_color': (inv.positionalArguments[2] as Paint).color,
           'paint_stroke_width':
               (inv.positionalArguments[2] as Paint).strokeWidth,
         });
@@ -2421,7 +3369,7 @@ void main() {
 
       expect(results.length, 1);
 
-      expect(results[0]['paint_color'], Colors.cyanAccent.value);
+      expect(results[0]['paint_color'], isSameColorAs(Colors.cyanAccent));
       expect(results[0]['paint_stroke_width'], 90);
 
       Utils.changeInstance(utilsMainInstance);
@@ -2480,14 +3428,20 @@ void main() {
           any,
           argThat(
             const TypeMatcher<Paint>().having(
-              (p0) => p0.color.value,
+              (p0) => p0.color,
               'colors match',
-              equals(Colors.cyanAccent.value),
+              isSameColorAs(Colors.cyanAccent),
             ),
           ),
           holder.data.extraLinesData.horizontalLines[0].dashArray,
         ),
       ).called(2);
+    });
+  });
+
+  group('BarChartRodStackItem()', () {
+    test('throws an exception if color and gradient is null', () {
+      expect(() => BarChartRodStackItem(0, 10, null), throwsAssertionError);
     });
   });
 }
