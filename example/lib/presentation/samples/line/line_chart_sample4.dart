@@ -9,61 +9,35 @@ class LineChartSample4 extends StatelessWidget {
     Color? belowLineColor,
     Color? aboveLineColor,
   })  : mainLineColor =
-            mainLineColor ?? AppColors.contentColorYellow.withOpacity(1),
+            mainLineColor ?? AppColors.contentColorYellow.withValues(alpha: 1),
         belowLineColor =
-            belowLineColor ?? AppColors.contentColorPink.withOpacity(1),
-        aboveLineColor =
-            aboveLineColor ?? AppColors.contentColorPurple.withOpacity(0.7);
+            belowLineColor ?? AppColors.contentColorPink.withValues(alpha: 1),
+        aboveLineColor = aboveLineColor ??
+            AppColors.contentColorPurple.withValues(alpha: 0.7);
 
   final Color mainLineColor;
   final Color belowLineColor;
   final Color aboveLineColor;
 
-  Widget bottomTitleWidgets(int index, double value, TitleMeta meta) {
-    String text;
-    switch (value.toInt()) {
-      case 0:
-        text = 'Jan';
-        break;
-      case 1:
-        text = 'Feb';
-        break;
-      case 2:
-        text = 'Mar';
-        break;
-      case 3:
-        text = 'Apr';
-        break;
-      case 4:
-        text = 'May';
-        break;
-      case 5:
-        text = 'Jun';
-        break;
-      case 6:
-        text = 'Jul';
-        break;
-      case 7:
-        text = 'Aug';
-        break;
-      case 8:
-        text = 'Sep';
-        break;
-      case 9:
-        text = 'Oct';
-        break;
-      case 10:
-        text = 'Nov';
-        break;
-      case 11:
-        text = 'Dec';
-        break;
-      default:
-        return Container();
-    }
+  Widget bottomTitleWidgets(double value, TitleMeta meta) {
+    String text = switch (value.toInt()) {
+      0 => 'Jan',
+      1 => 'Feb',
+      2 => 'Mar',
+      3 => 'Apr',
+      4 => 'May',
+      5 => 'Jun',
+      6 => 'Jul',
+      7 => 'Aug',
+      8 => 'Sep',
+      9 => 'Oct',
+      10 => 'Nov',
+      11 => 'Dec',
+      _ => '',
+    };
 
     return SideTitleWidget(
-      axisSide: meta.axisSide,
+      meta: meta,
       space: 4,
       child: Text(
         text,
@@ -76,13 +50,13 @@ class LineChartSample4 extends StatelessWidget {
     );
   }
 
-  Widget leftTitleWidgets(int index, double value, TitleMeta meta) {
+  Widget leftTitleWidgets(double value, TitleMeta meta) {
     const style = TextStyle(
       color: AppColors.mainTextColor3,
       fontSize: 12,
     );
     return SideTitleWidget(
-      axisSide: meta.axisSide,
+      meta: meta,
       child: Text('\$ ${value + 0.5}', style: style),
     );
   }

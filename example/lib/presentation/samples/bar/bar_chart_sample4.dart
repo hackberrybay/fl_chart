@@ -17,29 +17,16 @@ class BarChartSample4 extends StatefulWidget {
 class BarChartSample4State extends State<BarChartSample4> {
   Widget bottomTitles(int index, double value, TitleMeta meta) {
     const style = TextStyle(fontSize: 10);
-    String text;
-    switch (value.toInt()) {
-      case 0:
-        text = 'Apr';
-        break;
-      case 1:
-        text = 'May';
-        break;
-      case 2:
-        text = 'Jun';
-        break;
-      case 3:
-        text = 'Jul';
-        break;
-      case 4:
-        text = 'Aug';
-        break;
-      default:
-        text = '';
-        break;
-    }
+    String text = switch (value.toInt()) {
+      0 => 'Apr',
+      1 => 'May',
+      2 => 'Jun',
+      3 => 'Jul',
+      4 => 'Aug',
+      _ => '',
+    };
     return SideTitleWidget(
-      axisSide: meta.axisSide,
+      meta: meta,
       child: Text(text, style: style),
     );
   }
@@ -52,7 +39,7 @@ class BarChartSample4State extends State<BarChartSample4> {
       fontSize: 10,
     );
     return SideTitleWidget(
-      axisSide: meta.axisSide,
+      meta: meta,
       child: Text(
         meta.formattedValue,
         style: style,
@@ -73,7 +60,7 @@ class BarChartSample4State extends State<BarChartSample4> {
             return BarChart(
               BarChartData(
                 alignment: BarChartAlignment.center,
-                barTouchData: BarTouchData(
+                barTouchData: const BarTouchData(
                   enabled: false,
                 ),
                 titlesData: FlTitlesData(
@@ -103,7 +90,7 @@ class BarChartSample4State extends State<BarChartSample4> {
                   show: true,
                   checkToShowHorizontalLine: (value) => value % 10 == 0,
                   getDrawingHorizontalLine: (value) => FlLine(
-                    color: AppColors.borderColor.withOpacity(0.1),
+                    color: AppColors.borderColor.withValues(alpha: 0.1),
                     strokeWidth: 1,
                   ),
                   drawVerticalLine: false,

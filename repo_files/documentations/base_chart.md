@@ -23,6 +23,7 @@
 |axisNameWidget| It shows the name of axis (you can pass a Widget)| `null`|
 |sideTitles| It accepts a [SideTitles](#SideTitles) which is responsible to show your axis side titles| `SideTitles()`|
 |drawBehindEverything| If titles are showing on top of your tooltip, you can draw them behind everything.| `true`|
+|sideTitleAlignment| It accepts a [SideTitleAlignment](#SideTitleAlignment) which is responsible for positioning the axis labels inside, outside, or on the border of the chart| `SideTitleAlignment.outside`
 
 ### SideTitles
 |PropName		|Description	|default value|
@@ -33,7 +34,6 @@
 |interval| Texts are showing with provided `interval`. If you don't provide anything, we try to find a suitable value to set as `interval` under the hood. | null |
 |minIncluded| Determines whether to include title for minimum data value | true |
 |maxIncluded| Determines whether to include title for maximum data value | true |
-
 
 ### SideTitleFitInsideData
 |PropName		|Description	|default value|
@@ -63,7 +63,8 @@
 |:-------|:----------|:------------|
 |x|represents x on the coordinate system (x starts from left)|null|
 |y|represents y on the coordinate system (y starts from bottom)|null|
-
+|xError| Determines the error range of the data point using (FlErrorRange)[#FlErrorRange] (which ontains `lowerBy` and `upperValue`) for the x-axis|null|
+|yError| Determines the error range of the data point using (FlErrorRange)[#FlErrorRange] (which ontains `upperBy` and `upperValue`) for the y-axis|null|
 
 
 ### FlLine
@@ -186,3 +187,30 @@ Base class for all supported touch/pointer events.
 
 ### FLHorizontalAlignment
 enum values {`center`, `left`, `right`}
+
+
+### FlErrorIndicatorData
+|PropName| Description                                                 | default value          |
+|:-------|:------------------------------------------------------------|:-----------------------|
+|show| Determines showing or not showing error indicator/threshold | true                   |
+|painter| A callback that allows you to provide a custom painter for the error indicator| FlSimpleErrorPainter() |
+
+### FlErrorRange
+|PropName| Description                                                                    | default value          |
+|:-------|:-------------------------------------------------------------------------------|:-----------------------|
+|lowerBy| Lower value of the error range. It is subtracted from the spot value and shoul be positive| null|
+|upperBy| Upper value of the error range. It is added to the spot value and shoul be positive| null|
+
+### AxisSpotIndicator
+|PropName|Description|default value|
+|:-------|:----------|:------------|
+|x|x value of the touched spot|required|
+|y|y value of the touched spot|required|
+|AxisSpotIndicatorPainter|a painter that is used to draw the touched spot indicator. You can use this to customize the appearance of the touched spot indicator (Or you can implement your own painter).|AxisLinesIndicatorPainter()|
+
+### SideTitleAlignment
+|Option		|Description	|   Is Default
+|:---------------|:---------------|:-------|
+|`SideTitleAlignment.outside`| Places the axis labels outside the chart area| Yes|
+|`SideTitleAlignment.border`| Places the axis labels along the border of the chart area| No|
+|`SideTitleAlignment.inside`| Places the axis labels inside the border of the chart area| No|
